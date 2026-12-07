@@ -1,385 +1,255 @@
 # Agentic RAG
 
-A FastAPI-based agentic retrieval-augmented generation (RAG) application that lets users register, log in, upload PDF documents, and ask questions based on the uploaded content. The app stores user documents in a MySQL database and indexes their content in a Chroma vector database for semantic retrieval.
+A document question-answering API built with FastAPI. Users can register, upload
+PDFs, create chats, and ask questions grounded in the documents they have
+uploaded. The application stores account and chat metadata in PostgreSQL,
+indexes document chunks in Chroma, and uses Groq for chat completions.
 
 ## Features
 
-- User authentication with JWT-based login
-- Secure password hashing using Argon2
-- PDF upload and storage per user
-- Document chunking and vector embedding for semantic search
-- Chat sessions tied to individual users
-- RAG chat agent powered by Groq + LangChain
-- Chroma vector database persistence for stored embeddings
+- JWT-based registration, login, and access-token refresh
+- Password hashing with Argon2
+- Authenticated PDF upload, listing, viewing, and deletion
+- PDF text extraction, chunking, and semantic search
+- User-scoped chat history and document retrieval
+- FastAPI interactive API documentation
+- Render deployment configuration with a health-check endpoint
 
-## Tech Stack
+## Technology
 
 - Python 3.14+
-- FastAPI
-- SQLAlchemy
-- MySQL
-- LangChain
-- LangGraph
-- Chroma
-- Groq LLM
-- PyMuPDF / PyPDF
-- Sentence Transformers
-- Pydantic + Email validation
+- FastAPI and SQLAlchemy
+- PostgreSQL with Psycopg
+- Chroma and FastEmbed (`BAAI/bge-small-en-v1.5`)
+- LangChain and Groq
+- PyMuPDF and PyPDF
+- `uv` for dependency management
 
-## Project Structure
+## How it works
 
-```text
-agentic_rag/
-├── main.py
-├── pyproject.toml
-├── README.md
-├── auth/
-│   ├── config.py
-│   ├── controller.py
-│   ├── db.py
-│   ├── models.py
-│   ├── router.py
-│   ├── schemas.py
-│   └── security.py
-├── rag/
-│   ├── config.py
-│   ├── controller.py
-│   ├── llm.py
-│   ├── models.py
-│   ├── prompt.py
-│   ├── router.py
-│   ├── schemas.py
-│   ├── vectordb.py
-│   ├── Ingesting/
-│   │   ├── embedding.py
-│   │   ├── loader.py
-│   │   ├── splitter.py
-│   │   └── upload_pdf.py
-│   ├── query/
-│   │   ├── create_chat.py
-│   │   ├── retrive_chat_history.py
-│   │   └── save_message.py
-│   └── tools/
-│       └── tools.py
-├── storage/
-│   └── uploads/
-├── chroma_db/
-└── .env
-```
+1. A user registers and logs in to receive access and refresh tokens.
+2. The user uploads one or more PDF files using the authenticated API.
+3. The application stores each PDF, extracts and splits its text, and indexes
+   the chunks in Chroma with user and document metadata.
+4. When a user sends a chat message, the agent retrieves relevant chunks for
+   that user and generates a response with Groq.
+5. Chat messages and document metadata are stored in PostgreSQL.
 
-## Prerequisites
-
-Before running the project, make sure you have:
+## Requirements
 
 - Python 3.14 or newer
-- PostgreSQL database (Render Postgres for deployment)
-- A Groq API key
-- A package manager such as uv or pip
+- [`uv`](https://docs.astral.sh/uv/)
+- A PostgreSQL database
+- A [Groq API key](https://console.groq.com/keys)
 
-## Installation
+## Run locally
 
-1. Clone the repository:
+Clone the repository and enter its directory:
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/W-lakhi-W/agentic_rag.git
 cd agentic_rag
 ```
 
-2. Create and activate a virtual environment:
-
-Using uv:
-
-```bash
-uv venv
-source .venv/bin/activate   # Linux/macOS
-.venv\Scripts\activate      # Windows PowerShell
-```
-
-Or using standard Python:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate   # Linux/macOS
-.venv\Scripts\activate      # Windows PowerShell
-```
-
-3. Install dependencies:
-
-```bash
-uv sync
-```
-
-If you are not using uv, install requirements with:
-
-```bash
-pip install -r requirements.txt
-```
-
-> This project uses a pyproject.toml-based installation and depends on FastAPI, LangChain, SQLAlchemy, Chroma, and the Groq SDK stack.
-
-## Environment Variables
-
-Create a `.env` file in the project root for local development:
+Create a local `.env` file:
 
 ```env
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/agentic_rag
+SECRET_KEY=replace_with_a_long_random_secret
 GROQ_API_KEY=your_groq_api_key
-SECRET_KEY=a_long_random_secret
+FRONTEND_URL=http://localhost:5173
 ```
 
-### Notes
+`DATABASE_URL` must point to a PostgreSQL database. The application accepts
+`postgres://` and `postgresql://` URLs and configures the Psycopg driver.
+`SECRET_KEY` should be a long, random value; never commit real credentials.
 
-- The application reads `DATABASE_URL` from the environment. The URL can use
-  Render's `postgres://` or `postgresql://` format; the application configures
-  the SQLAlchemy psycopg driver automatically.
-- The Groq key is required by `rag/llm.py` for the chat agent.
-- The app creates tables automatically at startup using SQLAlchemy metadata.
-
-### Deploying with Render Postgres
-
-1. Create a PostgreSQL database in Render, preferably in the same region as the
-   web service.
-2. Set `DATABASE_URL` on the web service to the database's **Internal Database
-   URL**.
-3. Set `SECRET_KEY` and `GROQ_API_KEY` as Render environment variables.
-4. Deploy the service. On startup, SQLAlchemy creates the tables if they do not
-   exist.
-
-The local Chroma database is separate from Postgres. Configure persistent
-storage for Chroma on Render or use a hosted vector database; a local filesystem
-without a persistent disk will not preserve the vector index across deployments.
-
-## Running the Project
-
-Start the FastAPI server:
+Install the locked dependencies and run the development server:
 
 ```bash
-uvicorn main:app --reload
+uv sync --locked
+uv run uvicorn main:app --reload
 ```
 
-The app will be available at:
+The API is available at `http://localhost:8000`. Interactive API
+documentation is available at `http://localhost:8000/docs`; the OpenAPI
+schema is at `http://localhost:8000/openapi.json`.
 
-```text
-http://localhost:8000
+The database tables are created at application startup. For production schema
+changes, use a migration workflow rather than relying on automatic table
+creation.
+
+## API
+
+All endpoints under `/api` require an access token unless stated otherwise.
+Send it in the request header:
+
+```http
+Authorization: Bearer <access_token>
 ```
 
-## API Overview
+### Health
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | No | Render health check |
 
 ### Authentication
 
-#### Register user
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | No | Create an account |
+| `POST` | `/auth/login` | No | Log in and receive tokens |
+| `POST` | `/auth/refresh` | No | Exchange a refresh token for an access token |
+| `GET` | `/auth/get_user` | Yes | Get the authenticated user |
 
-```http
-POST /auth/register
-```
-
-Request body:
-
-```json
-{
-  "username": "john",
-  "email": "john@example.com",
-  "password": "secret123"
-}
-```
-
-#### Login user
-
-```http
-POST /auth/login
-```
-
-Request body:
+Registration request:
 
 ```json
 {
-  "username": "john",
-  "password": "secret123"
+  "username": "jane",
+  "email": "jane@example.com",
+  "password": "choose-a-password"
 }
 ```
 
-Response includes JWT tokens.
-
-#### Get current user
-
-```http
-GET /auth/get_user
-```
-
-Requires Bearer token authentication.
-
-#### Refresh access token
-
-```http
-POST /auth/refresh
-```
-
-Request body:
+Login request:
 
 ```json
 {
-  "refresh_token": "<refresh token>"
+  "username": "jane",
+  "password": "choose-a-password"
 }
 ```
 
-### RAG Endpoints
-
-#### Upload PDFs
-
-```http
-POST /api/ingest
-```
-
-- Accepts one or more PDF files
-- Stores uploaded files in `storage/uploads/`
-- Splits and embeds the document content into Chroma
-
-#### Create a new chat
-
-```http
-POST /api/chat
-```
-
-Query parameter:
-
-```text
-title=<chat title>
-```
-
-#### Send a message
-
-```http
-POST /api/chat/{chat_id}
-```
-
-Request body:
+The login response contains `access_token`, `refresh_token`, and `token_type`.
+Refresh request:
 
 ```json
 {
-  "message": "Summarize the uploaded documents."
+  "refresh_token": "<refresh_token>"
 }
 ```
 
-#### Get chat history
+### Documents and chats
 
-```http
-GET /api/chat/{chat_id}
-```
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/ingest` | Yes | Upload and index PDF files (`files` multipart field) |
+| `GET` | `/api/documents` | Yes | List the current user's documents |
+| `GET` | `/api/documents/{document_id}` | Yes | Download a PDF |
+| `DELETE` | `/api/documents/{document_id}` | Yes | Delete a PDF and its indexed chunks |
+| `POST` | `/api/chat?title={title}` | Yes | Create a chat |
+| `GET` | `/api/chats` | Yes | List the current user's chats |
+| `GET` | `/api/chat/{chat_id}` | Yes | Get a chat's messages |
+| `POST` | `/api/chat/{chat_id}` | Yes | Send a message |
+| `DELETE` | `/api/chat/{chat_id}` | Yes | Delete a chat |
 
-#### Get all chats
+The upload endpoint accepts up to five PDFs per request, with a 10 MB limit
+per file.
 
-```http
-GET /api/chats
-```
+## Example requests
 
-#### Delete chat
-
-```http
-DELETE /api/chat/{chat_id}
-```
-
-#### Get all documents
-
-```http
-GET /api/documents
-```
-
-#### View document
-
-```http
-GET /api/documents/{document_id}
-```
-
-#### Delete document
-
-```http
-DELETE /api/documents/{document_id}
-```
-
-## Example Usage
-
-### Register
+Set the API URL and log in:
 
 ```bash
-curl -X POST "http://localhost:8000/auth/register" \
+API_URL=http://localhost:8000
+
+curl -X POST "$API_URL/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{
-    "username": "john",
-    "email": "john@example.com",
-    "password": "secret123"
-  }'
+  -d '{"username":"jane","password":"choose-a-password"}'
 ```
 
-### Login
+Use the returned access token to upload a PDF:
 
 ```bash
-curl -X POST "http://localhost:8000/auth/login" \
+curl -X POST "$API_URL/api/ingest" \
+  -H "Authorization: Bearer <access_token>" \
+  -F "files=@./document.pdf"
+```
+
+Create a chat and send a message:
+
+```bash
+curl -X POST "$API_URL/api/chat?title=Document%20questions" \
+  -H "Authorization: Bearer <access_token>"
+
+curl -X POST "$API_URL/api/chat/1" \
+  -H "Authorization: Bearer <access_token>" \
   -H "Content-Type: application/json" \
-  -d '{
-    "username": "john",
-    "password": "secret123"
-  }'
+  -d '{"message":"Summarize the main points."}'
 ```
 
-### Upload PDF
+## Configuration
 
-```bash
-curl -X POST "http://localhost:8000/api/ingest" \
-  -H "Authorization: Bearer <your_token>" \
-  -F "files=@sample.pdf"
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection URL |
+| `SECRET_KEY` | Yes | Secret used to sign JWTs |
+| `GROQ_API_KEY` | Yes | API key used by the chat model |
+| `FRONTEND_URL` | No | Additional allowed frontend origin for CORS |
+| `CHROMA_PERSIST_DIRECTORY` | No | Chroma data directory; defaults to `./chroma_db` |
+| `UPLOAD_DIR` | No | PDF storage directory; defaults to `storage/uploads` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | Access-token lifetime; defaults to 30 minutes |
+
+The API allows localhost development origins and Vercel deployment origins.
+Set `FRONTEND_URL` to the exact deployed frontend origin when deploying.
+
+## Deploy on Render
+
+The repository includes a [`render.yaml`](./render.yaml) Blueprint and a
+[`Dockerfile`](./Dockerfile). The Blueprint defines the backend web service,
+health check, and required environment variables.
+
+1. Create or select a Render PostgreSQL database.
+2. Create a Render Blueprint from this repository, or configure a Docker web
+   service with the repository root as its root directory.
+3. Set `DATABASE_URL` to the database's internal connection URL and provide a
+   valid `GROQ_API_KEY`.
+4. Set `FRONTEND_URL` to the deployed frontend origin, such as
+   `https://your-frontend.vercel.app`.
+5. Let Render generate `SECRET_KEY` or set your own strong random value.
+6. Deploy and verify `https://<your-service>.onrender.com/health` returns
+   `{"status":"ok"}`.
+
+### Persistent storage
+
+The current application stores original PDFs and the Chroma index on the local
+filesystem. A container's local filesystem is not durable across all Render
+restarts or deployments. Configure persistent storage for both paths, or
+migrate uploaded files and vector data to durable managed storage before using
+the service for data that must be retained. The Blueprint sets the paths to
+`/var/data/uploads` and `/var/data/chroma_db`; ensure the Render service has a
+persistent disk mounted at `/var/data`.
+
+FastEmbed downloads its embedding model the first time it is initialized. Plan
+for the initial model download during deployment or first startup.
+
+## Deploy the frontend on Vercel
+
+This repository contains the backend only. Deploy the separate frontend
+repository as its own Vercel project and set the following frontend build
+environment variable:
+
+```env
+VITE_API_URL=https://<your-service>.onrender.com
 ```
 
-### Chat with uploaded documents
+Set it for Production and Preview environments, then redeploy the frontend
+after changing the value. The Vercel app should use the API paths documented
+above.
 
-```bash
-curl -X POST "http://localhost:8000/api/chat/1" \
-  -H "Authorization: Bearer <your_token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "What does this document say about the main topic?"
-  }'
-```
+## Security notes
 
-## How It Works
-
-1. A user registers and logs in.
-2. The user uploads one or more PDFs.
-3. The app stores the original file in `storage/uploads/` and saves metadata to MySQL.
-4. PDFs are extracted, split into chunks, and embedded into Chroma.
-5. When the user sends a chat message, the app retrieves relevant chunks from the user-specific vector store.
-6. The LLM answers using those document chunks as context.
-
-## Screenshots
-
-Add project screenshots here to showcase the user flow and interface.
-
-### Login / Authentication
-
-```text
-![Login screen](docs/screenshots/login.png)
-```
-
-### Document Upload
-
-```text
-![PDF upload page](docs/screenshots/upload.png)
-```
-
-### Chat with Retrieved Context
-
-```text
-![Chat interface](docs/screenshots/chat.png)
-```
-
-> Replace the placeholder image paths with your actual screenshots once they are added to the project.
-
-## Important Notes
-
-- The project uses `Chroma` with the local persistent directory `./chroma_db`.
-- Uploaded document metadata is tied to the authenticated user.
-- All chat and document access are scoped to the current user.
-- The default security secret is defined in `auth/config.py` and should be replaced with a stronger secret in production.
+- Keep `.env`, database URLs, API keys, and signing secrets out of Git.
+- Use HTTPS for deployed frontend and backend traffic.
+- Use a unique, high-entropy `SECRET_KEY` in each environment.
+- Store refresh tokens securely in the frontend and handle token expiration.
+- The API scopes chat and document operations to the authenticated user.
+- Configure persistent, access-controlled storage for user-uploaded PDFs and
+  vector data.
 
 ## License
 
-This project currently does not include a formal license file. Add one if you plan to distribute or publish it.
+No license is currently specified. Unless a license is added to this
+repository, all rights remain with the copyright holder.
