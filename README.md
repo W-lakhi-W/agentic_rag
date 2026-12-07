@@ -72,7 +72,7 @@ agentic_rag/
 Before running the project, make sure you have:
 
 - Python 3.14 or newer
-- MySQL server running
+- PostgreSQL database (Render Postgres for deployment)
 - A Groq API key
 - A package manager such as uv or pip
 
@@ -119,22 +119,35 @@ pip install -r requirements.txt
 
 ## Environment Variables
 
-Create a `.env` file in the project root with the following variables:
+Create a `.env` file in the project root for local development:
 
 ```env
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=agentic_rag
-DB_USER=root
-DB_PASSWORD=your_mysql_password
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/agentic_rag
 GROQ_API_KEY=your_groq_api_key
+SECRET_KEY=a_long_random_secret
 ```
 
 ### Notes
 
-- The application reads database settings from `auth/config.py`.
+- The application reads `DATABASE_URL` from the environment. The URL can use
+  Render's `postgres://` or `postgresql://` format; the application configures
+  the SQLAlchemy psycopg driver automatically.
 - The Groq key is required by `rag/llm.py` for the chat agent.
-- The app creates the database and tables automatically at startup using SQLAlchemy metadata.
+- The app creates tables automatically at startup using SQLAlchemy metadata.
+
+### Deploying with Render Postgres
+
+1. Create a PostgreSQL database in Render, preferably in the same region as the
+   web service.
+2. Set `DATABASE_URL` on the web service to the database's **Internal Database
+   URL**.
+3. Set `SECRET_KEY` and `GROQ_API_KEY` as Render environment variables.
+4. Deploy the service. On startup, SQLAlchemy creates the tables if they do not
+   exist.
+
+The local Chroma database is separate from Postgres. Configure persistent
+storage for Chroma on Render or use a hosted vector database; a local filesystem
+without a persistent disk will not preserve the vector index across deployments.
 
 ## Running the Project
 
@@ -194,6 +207,20 @@ GET /auth/get_user
 ```
 
 Requires Bearer token authentication.
+
+#### Refresh access token
+
+```http
+POST /auth/refresh
+```
+
+Request body:
+
+```json
+{
+  "refresh_token": "<refresh token>"
+}
+```
 
 ### RAG Endpoints
 

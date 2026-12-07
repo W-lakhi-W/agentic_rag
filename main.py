@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from auth.router import auth_routes
 from rag.router import rag_routes
-from auth.db import Base, engine
+from auth.db import Base, engine, ensure_schema
 from fastapi.middleware.cors import CORSMiddleware
 
 origins = [
@@ -19,5 +19,6 @@ app.add_middleware(
 )
 
 Base.metadata.create_all(bind=engine)
+ensure_schema()
 app.include_router(auth_routes)
 app.include_router(rag_routes)

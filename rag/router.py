@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, UploadFile, Query
 from sqlalchemy.orm import Session
 from rag import controller
 from auth.security import get_current_user, get_db
@@ -19,7 +19,7 @@ async def ingest_pdf(
 
 @rag_routes.post("/chat")
 async def new_chat(
-    title: str = None,
+    title: str = Query(min_length=1, max_length=255),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

@@ -20,25 +20,35 @@ async def ingest_pdf(
 ):
     documents = await upload_pdfs(files, db, current_user)
 
-    all_chunks = []
+    try:
+        all_chunks = []
 
-    for document in documents["documents"]:
-        file_path = document["file_path"]
-        documents_content = load_pdf(file_path)
-        chunks = split_documents(documents_content)
+        for document in documents["documents"]:
+            file_path = document["file_path"]
+            documents_content = load_pdf(file_path)
+            chunks = split_documents(documents_content)
 
-        for chunk in chunks:
-            chunk.metadata.update(
-                {
-                    "user_id": current_user.id,
-                    "document_id": document["document_id"],
-                    "filename": document["filename"],
-                }
-            )
-        all_chunks.extend(chunks)
+            for chunk in chunks:
+                chunk.metadata.update(
+                    {
+                        "user_id": current_user.id,
+                        "document_id": document["document_id"],
+                        "filename": document["filename"],
+                    }
+                )
+            all_chunks.extend(chunks)
 
-    vector_db.add_documents(all_chunks)
-    return {"message": "PDFs ingested and stored successfully."}
+        if all_chunks:
+            vector_db.add_documents(all_chunks)
+        db.commit()
+        return {"message": "PDFs ingested and stored successfully."}
+    except Exception:
+        db.rollback()
+        for document in documents["documents"]:
+            from pathlib import Path
+            Path(document["file_path"]).unlink(missing_ok=True)
+            vector_db.delete(where={"document_id": document["document_id"]})
+        raise
 
 
 async def new_chat(
@@ -71,6 +81,17 @@ async def send_message(
     db: Session,
     current_user: User,
 ):
+    chat = (
+        db.query(Chat)
+        .filter(Chat.id == chat_id, Chat.user_id == current_user.id)
+        .first()
+    )
+    if not chat:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat not found.",
+        )
+
     save_message(db, chat_id, "user", content=message)
     chat_history = get_chat_history(db, chat_id, current_user.id)
     agent_response = await agent.ainvoke(
@@ -116,7 +137,10 @@ async def delete_chat(
         .first()
     )
     if not chat:
-        return {"error": "Chat not found or you do not have permission to delete it."}
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Chat not found.",
+        )
 
     db.delete(chat)
     db.commit()
@@ -135,12 +159,16 @@ async def delete_document(
         .first()
     )
     if not document:
-        return {
-            "error": "Document not found or you do not have permission to delete it."
-        }
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
 
     db.delete(document)
     db.commit()
+    from pathlib import Path
+    Path(document.file_path).unlink(missing_ok=True)
+    vector_db.delete(where={"document_id": document_id})
     return {"message": "Document deleted successfully."}
 
 

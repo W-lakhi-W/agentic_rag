@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class SendMessageRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=10000)

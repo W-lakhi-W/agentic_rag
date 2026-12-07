@@ -10,6 +10,8 @@ from langchain.agents import create_agent
 load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
+if not api_key:
+    raise RuntimeError("GROQ_API_KEY environment variable is required")
 
 
 # Initialize the Groq chat model
